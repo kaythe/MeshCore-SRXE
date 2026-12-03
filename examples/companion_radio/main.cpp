@@ -80,7 +80,22 @@ MultiSerialInterface interface_manager;
 #if defined(SERIAL_RX)
   #include <helpers/ArduinoSerialInterface.h>
   ArduinoSerialInterface hardware_serial_interface;
-  HardwareSerial companion_serial(1);
+  #if defined(ESP32)
+    HardwareSerial companion_serial(1);
+  #elif defined(NRF52_PLATFORM)
+    auto& companion_serial = Serial1;
+  #else
+    #error "SERIAL_RX/SERIAL_TX companion interface is not supported on this platform"
+  #endif
+  #ifndef SERIAL_BAUD
+    #define SERIAL_BAUD 115200
+  #endif
+  #ifndef SERIAL_WAKE_LEAD_MS
+    #define SERIAL_WAKE_LEAD_MS 5     // time between asserting the wake pin and sending a push
+  #endif
+  #ifndef SERIAL_FRAME_TIMEOUT_MS
+    #define SERIAL_FRAME_TIMEOUT_MS 100   // drop a half-received frame after this gap
+  #endif
 #endif
 
 // platform file system
@@ -269,8 +284,12 @@ void setup() {
 // add hardware serial interface
 #if defined(SERIAL_RX)
   companion_serial.setPins(SERIAL_RX, SERIAL_TX);
-  companion_serial.begin(115200);
+  companion_serial.begin(SERIAL_BAUD);
   hardware_serial_interface.begin(companion_serial);
+  hardware_serial_interface.setFrameTimeout(SERIAL_FRAME_TIMEOUT_MS);
+  #if defined(SERIAL_WAKE_PIN)
+  hardware_serial_interface.setWakePin(SERIAL_WAKE_PIN, SERIAL_WAKE_LEAD_MS);
+  #endif
   interface_manager.addInterface(InterfaceType::HardwareSerial, &hardware_serial_interface);
 #endif
 

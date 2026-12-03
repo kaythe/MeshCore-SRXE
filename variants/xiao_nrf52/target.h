@@ -7,7 +7,11 @@
 #include <helpers/radiolib/CustomSX1262Wrapper.h>
 #include <helpers/AutoDiscoverRTCClock.h>
 #include <helpers/ArduinoHelpers.h>
-#include <helpers/sensors/EnvironmentSensorManager.h>
+#ifdef XIAO_NRF52_NO_I2C
+  #include <helpers/SensorManager.h>
+#else
+  #include <helpers/sensors/EnvironmentSensorManager.h>
+#endif
 
 #ifdef DISPLAY_CLASS
   #include <helpers/ui/NullDisplayDriver.h>
@@ -19,7 +23,11 @@
 extern XiaoNrf52Board board;
 extern WRAPPER_CLASS radio_driver;
 extern AutoDiscoverRTCClock rtc_clock;
+#ifdef XIAO_NRF52_NO_I2C
+extern SensorManager sensors;   // no I2C bus: no environment sensors
+#else
 extern EnvironmentSensorManager sensors;
+#endif
 
 bool radio_init();
 mesh::LocalIdentity radio_new_identity();

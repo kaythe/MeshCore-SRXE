@@ -32,14 +32,34 @@ size_t ArduinoSerialInterface::writeFrame(const uint8_t src[], size_t len) {
   hdr[1] = (len & 0xFF);  // LSB
   hdr[2] = (len >> 8);    // MSB
 
+  bool wake = _wake_pin >= 0 && len > 0 && src[0] >= 0x80;   // push codes only
+  if (wake) {
+    digitalWrite(_wake_pin, LOW);
+    pinMode(_wake_pin, OUTPUT);
+    delay(_wake_lead_ms);
+  }
+
   _serial->write(hdr, 3);
-  return _serial->write(src, len);
+  size_t n = _serial->write(src, len);
+
+  if (wake) {
+    _serial->flush();
+    pinMode(_wake_pin, INPUT);   // release (host has the pull-up)
+  }
+  return n;
 }
 
 size_t ArduinoSerialInterface::checkRecvFrame(uint8_t dest[]) {
+  // Only when nothing is buffered: a stalled loop with bytes waiting is not a gap.
+  if (_frame_timeout_ms && _state != RECV_STATE_IDLE && !_serial->available()
+      && millis() - _last_rx_ms > _frame_timeout_ms) {
+    _state = RECV_STATE_IDLE;   // sender went quiet mid-frame: resync on next '<'
+  }
+
   while (_serial->available()) {
     int c = _serial->read();
     if (c < 0) break;
+    _last_rx_ms = millis();
 
     switch (_state) {
       case RECV_STATE_IDLE:

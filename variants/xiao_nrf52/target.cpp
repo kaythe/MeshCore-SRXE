@@ -16,10 +16,16 @@ WRAPPER_CLASS radio_driver(radio, board);
 VolatileRTCClock fallback_clock;
 AutoDiscoverRTCClock rtc_clock(fallback_clock);
 
+#ifdef XIAO_NRF52_NO_I2C
+SensorManager sensors;
+#else
 EnvironmentSensorManager sensors;
+#endif
 
 bool radio_init() {
-  rtc_clock.begin(Wire);
+#ifndef XIAO_NRF52_NO_I2C
+  rtc_clock.begin(Wire);   // otherwise: no I2C RTC, fallback clock only
+#endif
 
   return radio.std_init(&SPI);
 }
